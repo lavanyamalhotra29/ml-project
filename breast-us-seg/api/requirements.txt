@@ -1,0 +1,7 @@
+# Optional FastAPI version (REST API + HTML frontend). Not used by Streamlit Cloud.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+tensorflow-cpu>=2.16,<2.21
+opencv-python-headless>=4.9
+numpy>=1.26

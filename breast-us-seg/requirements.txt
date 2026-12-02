@@ -1,0 +1,7 @@
+# Used by Streamlit Community Cloud (it reads requirements.txt from the repo root).
+# Tip: match the TensorFlow version to the one you trained with in Colab
+#      (run `import tensorflow as tf; print(tf.__version__)` there).
+streamlit>=1.50
+tensorflow-cpu>=2.16
+opencv-python-headless>=4.9
+numpy>=1.26

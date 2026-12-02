@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SonoSeg · Breast Ultrasound Lesion Segmentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28"><path d="M4 22 Q16 2 28 22" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 22 Q16 9 24 22" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".6"/><path d="M12 22 Q16 15 20 22" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".35"/></svg>
+      </span>
+      <div>
+        <div class="brand-name">SonoSeg</div>
+        <div class="brand-sub">Residual Multi-Scale ZCP U-Net</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="#analyze">Analyze</a>
+      <a href="#model">Model</a>
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+      <span id="status" class="status status-pending"><span class="dot"></span><span id="status-text">Connecting…</span></span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Breast ultrasound lesion segmentation</h1>
+      <p>Upload a breast ultrasound scan. The model outlines suspected lesion regions and reports their size and confidence.</p>
+    </section>
+
+    <div id="model-banner" class="banner hidden"></div>
+
+    <section id="analyze" class="workspace">
+      <!-- left: input -->
+      <div class="panel input-panel">
+        <h2 class="panel-title"><span class="step">01</span> Input</h2>
+
+        <label id="dropzone" class="dropzone" for="file-input">
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/bmp" hidden />
+          <div id="drop-empty" class="drop-empty">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <strong>Drop an image here</strong>
+            <span>or click to browse · PNG, JPG, BMP · max 10 MB</span>
+          </div>
+          <img id="preview" class="preview hidden" alt="Selected image preview" />
+        </label>
+        <div id="file-meta" class="file-meta hidden"></div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="threshold">Mask threshold</label>
+            <output id="threshold-val" class="mono">0.50</output>
+          </div>
+          <input id="threshold" type="range" min="0.05" max="0.95" step="0.05" value="0.5" />
+          <p class="hint">Pixels with lesion probability above this value are included in the mask. Lower = more sensitive.</p>
+        </div>
+
+        <div class="actions">
+          <button id="analyze-btn" class="btn btn-primary" disabled>
+            <span class="btn-label">Run segmentation</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+          <button id="reset-btn" class="btn btn-ghost" disabled>Clear</button>
+        </div>
+        <div id="error" class="error hidden" role="alert"></div>
+      </div>
+
+      <!-- right: output -->
+      <div class="panel output-panel">
+        <h2 class="panel-title"><span class="step">02</span> Result</h2>
+
+        <div id="result-empty" class="result-empty">
+          <div class="ghost-grid"><span></span><span></span><span></span><span></span></div>
+          <p>Results appear here after you run segmentation.</p>
+        </div>
+
+        <div id="result" class="hidden">
+          <div id="verdict" class="verdict"></div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-view="overlay" role="tab">Overlay</button>
+            <button class="tab" data-view="heatmap" role="tab">Probability</button>
+            <button class="tab" data-view="mask" role="tab">Mask</button>
+            <button class="tab" data-view="original" role="tab">Original</button>
+            <button class="tab" data-view="grid" role="tab">Compare all</button>
+          </div>
+
+          <div id="viewer" class="viewer">
+            <img id="view-img" alt="Segmentation output" />
+          </div>
+          <div id="viewer-grid" class="viewer-grid hidden">
+            <figure><img id="g-original" alt="Original" /><figcaption>Original</figcaption></figure>
+            <figure><img id="g-mask" alt="Mask" /><figcaption>Predicted mask</figcaption></figure>
+            <figure><img id="g-heatmap" alt="Probability" /><figcaption>Probability map</figcaption></figure>
+            <figure><img id="g-overlay" alt="Overlay" /><figcaption>Overlay</figcaption></figure>
+          </div>
+
+          <dl class="stats">
+            <div><dt>Lesion area</dt><dd id="s-area">–</dd></div>
+            <div><dt>Regions</dt><dd id="s-regions">–</dd></div>
+            <div><dt>Mean confidence</dt><dd id="s-conf">–</dd></div>
+            <div><dt>Peak probability</dt><dd id="s-max">–</dd></div>
+            <div><dt>Bounding box</dt><dd id="s-bbox">–</dd></div>
+            <div><dt>Inference</dt><dd id="s-time">–</dd></div>
+          </dl>
+
+          <div class="actions">
+            <button id="download-btn" class="btn btn-ghost">Download overlay</button>
+            <button id="download-mask-btn" class="btn btn-ghost">Download mask</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="model" class="model-section">
+      <h2 class="section-title">About the model</h2>
+      <div class="model-grid">
+        <div class="panel">
+          <h3>Validation results</h3>
+          <table class="metrics">
+            <thead><tr><th>Subset</th><th>Dice</th><th>IoU</th><th>Pixel acc.</th></tr></thead>
+            <tbody id="metrics-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+          </table>
+          <p class="hint">On normal scans the ground-truth mask is empty, so Dice/IoU are near zero by definition. The near-perfect pixel accuracy shows the model correctly predicts no lesion there.</p>
+        </div>
+        <div class="panel">
+          <h3>Architecture</h3>
+          <ul id="components" class="components"></ul>
+          <dl id="train-info" class="kv"></dl>
+        </div>
+        <div class="panel arch-panel">
+          <h3>Pipeline</h3>
+          <ol class="pipeline">
+            <li><b>Input</b><span>Grayscale, resized to 128×128, scaled to [0,1]</span></li>
+            <li><b>Encoder ×4</b><span>Multi-scale conv → residual block → ZCP attention → max-pool (32→256 filters)</span></li>
+            <li><b>Bottleneck</b><span>Residual block, 512 filters</span></li>
+            <li><b>Decoder ×4</b><span>Transpose conv → skip concat → residual → ZCP attention</span></li>
+            <li><b>Output</b><span>1×1 conv + sigmoid → per-pixel lesion probability, upscaled to original size</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>Not for clinical use.</strong> This is a research and educational prototype. It is not a medical device and must not be used for diagnosis.</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
